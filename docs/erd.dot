@@ -1,0 +1,55 @@
+digraph ERD {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.7, ranksep=1.1, pad=0.3, label="Banking Transfer System - ERD (CockroachDB)", labelloc=t, fontsize=18];
+  node  [shape=plain, fontname="Helvetica", fontsize=11];
+  edge  [fontname="Helvetica", fontsize=10, color="#555555", arrowsize=0.8];
+
+  customers [label=<
+  <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+    <TR><TD BGCOLOR="#1F4E79" COLSPAN="2"><FONT COLOR="white"><B>customers</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>PK</B> id</TD><TD ALIGN="LEFT" PORT="id">UUID</TD></TR>
+    <TR><TD ALIGN="LEFT">name</TD><TD ALIGN="LEFT">TEXT NOT NULL</TD></TR>
+    <TR><TD ALIGN="LEFT">email</TD><TD ALIGN="LEFT">TEXT UNIQUE NOT NULL</TD></TR>
+    <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD></TR>
+  </TABLE>>];
+
+  accounts [label=<
+  <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+    <TR><TD BGCOLOR="#1F4E79" COLSPAN="2"><FONT COLOR="white"><B>accounts</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>PK</B> id</TD><TD ALIGN="LEFT" PORT="id">UUID</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="cust"><B>FK</B> customer_id</TD><TD ALIGN="LEFT">UUID NOT NULL</TD></TR>
+    <TR><TD ALIGN="LEFT">balance</TD><TD ALIGN="LEFT">DECIMAL(18,2) CHECK &gt;= 0</TD></TR>
+    <TR><TD ALIGN="LEFT">currency</TD><TD ALIGN="LEFT">TEXT (3 chars)</TD></TR>
+    <TR><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT">active | frozen | closed</TD></TR>
+    <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD></TR>
+  </TABLE>>];
+
+  transfers [label=<
+  <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+    <TR><TD BGCOLOR="#C55A11" COLSPAN="2"><FONT COLOR="white"><B>transfers</B>  (id = idempotency key)</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>PK</B> id</TD><TD ALIGN="LEFT" PORT="id">UUID (client generated)</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="from"><B>FK</B> from_account_id</TD><TD ALIGN="LEFT">UUID NOT NULL</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="to"><B>FK</B> to_account_id</TD><TD ALIGN="LEFT">UUID NOT NULL</TD></TR>
+    <TR><TD ALIGN="LEFT">amount</TD><TD ALIGN="LEFT">DECIMAL(18,2) CHECK &gt; 0</TD></TR>
+    <TR><TD ALIGN="LEFT">currency</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT">pending | completed | failed</TD></TR>
+    <TR><TD ALIGN="LEFT">failure_reason</TD><TD ALIGN="LEFT">TEXT NULL</TD></TR>
+    <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD></TR>
+  </TABLE>>];
+
+  ledger [label=<
+  <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+    <TR><TD BGCOLOR="#2E7D32" COLSPAN="2"><FONT COLOR="white"><B>ledger_entries</B>  (append-only)</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>PK</B> id</TD><TD ALIGN="LEFT" PORT="id">UUID</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="tr"><B>FK</B> transfer_id</TD><TD ALIGN="LEFT">UUID NULL (opening)</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="acc"><B>FK</B> account_id</TD><TD ALIGN="LEFT">UUID NOT NULL</TD></TR>
+    <TR><TD ALIGN="LEFT">entry_type</TD><TD ALIGN="LEFT">opening | transfer_debit | transfer_credit</TD></TR>
+    <TR><TD ALIGN="LEFT">amount</TD><TD ALIGN="LEFT">DECIMAL(18,2) signed, &lt;&gt; 0</TD></TR>
+    <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD></TR>
+  </TABLE>>];
+
+  customers:id:e -> accounts:cust:w   [label="1 : N  owns", arrowhead=crow, arrowtail=tee, dir=both];
+  accounts:id:e  -> transfers:from:w  [label="1 : N  sends", arrowhead=crow, arrowtail=tee, dir=both];
+  accounts:id:e  -> transfers:to:w    [label="1 : N  receives", arrowhead=crow, arrowtail=tee, dir=both, style=dashed];
+  accounts:id:e  -> ledger:acc:w      [label="1 : N  history", arrowhead=crow, arrowtail=tee, dir=both];
+  transfers:id:e -> ledger:tr:w       [label="1 : 2  debit + credit", arrowhead=crow, arrowtail=tee, dir=both];
+}

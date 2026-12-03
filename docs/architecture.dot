@@ -1,0 +1,25 @@
+digraph A {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.35, ranksep=0.8, pad=0.2, compound=true];
+  node  [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#EAF1FB", color="#1F4E79"];
+  edge  [fontname="Helvetica", fontsize=9, color="#555555"];
+
+  client [label="Client\n(curl / Locust /\nfailover_demo.py)", fillcolor="#F5F5F5", color="#777777"];
+  api    [label="FastAPI app\napi.py\n\nrun_transaction():\nretry 40001 + conn errors\nidempotent writes", fillcolor="#FFF2E5", color="#C55A11"];
+  pool   [label="psycopg pool\nmin 2 / max 20\nmax_lifetime 60 s\nhealth check", fillcolor="#FFF2E5", color="#C55A11"];
+  ha     [label="HAProxy :26257\nTCP round-robin\nGET /health?ready=1\nevery 2 s (fall 2)", fillcolor="#E8F5E9", color="#2E7D32"];
+
+  subgraph cluster_crdb {
+    label="CockroachDB v23.1 cluster (Raft, 3 replicas per range)"; fontname="Helvetica"; fontsize=11; style="dashed"; color="#1F4E79";
+    r1 [label="roach1\nSQL :26257\nUI :8080"];
+    r2 [label="roach2\nSQL :26257\nUI :8081"];
+    r3 [label="roach3\nSQL :26257\nUI :8082"];
+  }
+
+  client -> api  [label="HTTP/JSON"];
+  api -> pool;
+  pool -> ha     [label="postgres wire"];
+  ha -> r1; ha -> r2; ha -> r3;
+  r1 -> r2 [dir=both, style=dotted, constraint=false];
+  r2 -> r3 [dir=both, style=dotted, constraint=false];
+  r1 -> r3 [dir=both, style=dotted, constraint=false];
+}

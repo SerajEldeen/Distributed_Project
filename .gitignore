@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+failover_results.csv
+results/
+*.log
